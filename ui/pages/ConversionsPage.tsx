@@ -18,11 +18,12 @@ import * as Q from "../dql/queries";
 interface ConversionsPageProps {
   appId: string;
   timeframe: string;
+  globalFilter?: string;
   refreshKey: number;
   onLoadEnd?: () => void;
 }
 
-export function ConversionsPage({ appId, timeframe, refreshKey, onLoadEnd }: ConversionsPageProps) {
+export function ConversionsPage({ appId, timeframe, globalFilter = "", refreshKey, onLoadEnd }: ConversionsPageProps) {
   const [funnel, setFunnel] = useState<BarItem[]>([]);
   const [goalPages, setGoalPages] = useState<Record<string, unknown>[]>([]);
   const [totalSessions, setTotalSessions] = useState(0);
@@ -39,9 +40,9 @@ export function ConversionsPage({ appId, timeframe, refreshKey, onLoadEnd }: Con
     setLoading(true);
     try {
       const results = await executeMultipleDql({
-        funnel: Q.conversionPageDepthFunnel(appId, timeframe),
-        goals:  Q.conversionGoalPages(appId, timeframe, patterns),
-        rate:   Q.conversionRate(appId, timeframe, patterns),
+        funnel: Q.withFilter(Q.conversionPageDepthFunnel(appId, timeframe), globalFilter),
+        goals:  Q.withFilter(Q.conversionGoalPages(appId, timeframe, patterns), globalFilter),
+        rate:   Q.withFilter(Q.conversionRate(appId, timeframe, patterns), globalFilter),
       });
 
       const funnelRow = results.funnel[0];
@@ -69,7 +70,7 @@ export function ConversionsPage({ appId, timeframe, refreshKey, onLoadEnd }: Con
       setLoading(false);
       onLoadEnd?.();
     }
-  }, [appId, timeframe, patterns, settingsLoading]);
+  }, [appId, timeframe, globalFilter, patterns, settingsLoading]);
 
   useEffect(() => { fetchData(); }, [fetchData, refreshKey]);
 

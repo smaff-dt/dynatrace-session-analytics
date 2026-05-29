@@ -27,6 +27,14 @@ export function DonutChart({ data, size = 200, colors = GA4_COLORS.chart }: Donu
   const cx = size / 2;
   const cy = size / 2;
 
+  // When a single segment covers the full circle, SVG arcs degenerate (start == end point).
+  // Use the same even-odd two-circle trick as SunburstChart.
+  const fullCirclePath = (r: number, ir: number): string => {
+    const outer = `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx} ${cy + r} A ${r} ${r} 0 1 1 ${cx} ${cy - r}`;
+    const inner = `M ${cx} ${cy - ir} A ${ir} ${ir} 0 1 0 ${cx} ${cy + ir} A ${ir} ${ir} 0 1 0 ${cx} ${cy - ir}`;
+    return `${outer} ${inner}`;
+  };
+
   let currentAngle = -Math.PI / 2;
   const segments = data.map((d, i) => {
     const angle = (d.value / total) * Math.PI * 2;
@@ -34,25 +42,30 @@ export function DonutChart({ data, size = 200, colors = GA4_COLORS.chart }: Donu
     const endAngle = currentAngle + angle;
     currentAngle = endAngle;
 
-    const largeArc = angle > Math.PI ? 1 : 0;
-    const x1 = cx + radius * Math.cos(startAngle);
-    const y1 = cy + radius * Math.sin(startAngle);
-    const x2 = cx + radius * Math.cos(endAngle);
-    const y2 = cy + radius * Math.sin(endAngle);
-    const ix1 = cx + innerRadius * Math.cos(startAngle);
-    const iy1 = cy + innerRadius * Math.sin(startAngle);
-    const ix2 = cx + innerRadius * Math.cos(endAngle);
-    const iy2 = cy + innerRadius * Math.sin(endAngle);
+    const isFullCircle = angle > Math.PI * 2 - 0.001;
+    let path: string;
+    if (isFullCircle) {
+      path = fullCirclePath(radius, innerRadius);
+    } else {
+      const largeArc = angle > Math.PI ? 1 : 0;
+      const x1 = cx + radius * Math.cos(startAngle);
+      const y1 = cy + radius * Math.sin(startAngle);
+      const x2 = cx + radius * Math.cos(endAngle);
+      const y2 = cy + radius * Math.sin(endAngle);
+      const ix1 = cx + innerRadius * Math.cos(startAngle);
+      const iy1 = cy + innerRadius * Math.sin(startAngle);
+      const ix2 = cx + innerRadius * Math.cos(endAngle);
+      const iy2 = cy + innerRadius * Math.sin(endAngle);
+      path = [
+        `M ${x1} ${y1}`,
+        `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
+        `L ${ix2} ${iy2}`,
+        `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${ix1} ${iy1}`,
+        "Z",
+      ].join(" ");
+    }
 
-    const path = [
-      `M ${x1} ${y1}`,
-      `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
-      `L ${ix2} ${iy2}`,
-      `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${ix1} ${iy1}`,
-      "Z",
-    ].join(" ");
-
-    return { path, color: colors[i % colors.length], segment: d, index: i };
+    return { path, isFullCircle, color: colors[i % colors.length], segment: d, index: i };
   });
 
   return (
@@ -63,6 +76,7 @@ export function DonutChart({ data, size = 200, colors = GA4_COLORS.chart }: Donu
             key={s.index}
             d={s.path}
             fill={s.color}
+            fillRule={s.isFullCircle ? "evenodd" : undefined}
             opacity={hoveredIdx !== null && hoveredIdx !== s.index ? 0.4 : 1}
             style={{ transition: "opacity 0.2s", cursor: "pointer" }}
             onMouseEnter={() => setHoveredIdx(s.index)}

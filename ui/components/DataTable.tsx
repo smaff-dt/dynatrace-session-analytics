@@ -12,6 +12,7 @@ interface Column {
   label:     string;
   align?:    "left" | "right" | "center";
   format?:   (value: unknown) => string;
+  render?:   (value: unknown, row: Record<string, unknown>) => React.ReactNode;
   title?:    (value: unknown) => string;  // hover tooltip
   width?:    number | string;
   showBar?:  boolean;  // show inline horizontal bar
@@ -113,7 +114,11 @@ export function DataTable({ columns, data, loading, maxRows }: DataTableProps) {
             >
               {columns.map(col => {
                 const raw = row[col.key];
-                const formatted = col.format ? col.format(raw) : formatDefault(raw);
+                const content = col.render
+                  ? col.render(raw, row)
+                  : <span style={{ position: "relative", zIndex: 1 }}>
+                      {col.format ? col.format(raw) : formatDefault(raw)}
+                    </span>;
                 const barWidth = col.showBar
                   ? `${(Number(raw) / barMaxes[col.key]) * 100}%`
                   : undefined;
@@ -139,7 +144,7 @@ export function DataTable({ columns, data, loading, maxRows }: DataTableProps) {
                         transition: "width 0.3s ease",
                       }} />
                     )}
-                    <span style={{ position: "relative", zIndex: 1 }}>{formatted}</span>
+                    {content}
                   </td>
                 );
               })}
